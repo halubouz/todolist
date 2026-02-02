@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Task Log">
+    
+    <title>Task Log System</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;800&family=M+PLUS+Rounded+1c:wght@400;500;800&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- テーマ変数 --- */
+        :root {
+            /* Endfield (Default) */
+            --bg-color: #DCDDE1;
+            --bg-pattern-opacity: 0.5;
+            --font-main: 'JetBrains Mono', 'Noto Sans JP', monospace;
+            --container-bg: #FFFFFF;
+            --sidebar-bg: #151515;
+            --text-main: #1F1F1F;
+            --text-sub: #555555;
+            --accent-color: #F5D547;
+            --accent-text: #1F1F1F;
+            --border-color: #B0B3B8;
+            --border-radius: 0px;
+            --danger-color: #ff4d4d;
+            --edit-color: #2ecc71;
+            --sidebar-border: 2px solid var(--accent-color);
+            --header-bg: #FFFFFF;
+            --list-bg: #F2F3F5;
+            --item-border-left: 4px solid var(--border-color);
+            --item-active-border: 4px solid var(--accent-color);
+            --btn-radius: 0px;
+            --item-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            --checkbox-border-color: #1F1F1F;
+            --checkbox-fill-color: #F5D547;
+        }
+
+        /* Genshin Theme */
+        [data-theme="genshin"] {
+            --bg-color: #E3E5E8;
+            --bg-pattern-opacity: 0.1;
+            --font-main: 'M PLUS Rounded 1c', sans-serif;
+            --container-bg: #F9FAFB;
+            --sidebar-bg: #384152;
+            --text-main: #4A4A4A;
+            --text-sub: #888888;
+            --accent-color: #D3BC8E;
+            --accent-text: #FFFFFF;
+            --border-color: #D3D3D3;
+            --border-radius: 16px;
+            --danger-color: #FF8A80;
+            --edit-color: #4DB6AC;
+            --sidebar-border: none;
+            --header-bg: #ECE5D8;
+            --list-bg: #F0F2F5;
+            --item-border-left: 4px solid #D3BC8E;
+            --item-active-border: 4px solid #384152;
+            --btn-radius: 25px;
+            --item-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            --checkbox-border-color: #D3BC8E;
+            --checkbox-fill-color: #384152;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg-color);
+            margin: 0;
+            height: 100vh;
+            color: var(--text-main);
+            overflow: hidden;
+            transition: 0.3s;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .app-layout { display: flex; width: 100%; height: 100%; }
+
+        /* --- サイドバー --- */
+        .sidebar {
+            width: 260px;
+            background-color: var(--sidebar-bg);
+            border-right: var(--sidebar-border);
+            display: flex; flex-direction: column; flex-shrink: 0;
+            transition: 0.3s; box-shadow: 4px 0 15px rgba(0,0,0,0.2);
+            z-index: 10;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            background: rgba(0,0,0,0.2);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex; flex-direction: column; align-items: center; gap: 10px;
+            padding-top: max(20px, env(safe-area-inset-top));
+        }
+
+        .sidebar-title {
+            color: var(--accent-color); font-weight: 800; font-size: 1rem; letter-spacing: 1px;
+        }
+
+        button.jump-today-btn {
+            background: var(--accent-color); color: var(--accent-text); border: none;
+            width: 100%; padding: 8px 0; font-family: inherit; font-weight: bold;
+            font-size: 0.8rem; cursor: pointer; text-transform: uppercase;
+            transition: 0.2s; border-radius: var(--btn-radius);
+        }
+
+        .date-list {
+            flex: 1; overflow-y: auto; padding: 10px 0;
+            scrollbar-width: thin; scrollbar-color: #555 transparent;
+        }
+        .date-list::-webkit-scrollbar { width: 6px; }
+        .date-list::-webkit-scrollbar-thumb { background: #555; border-radius: 3px; }
+
+        .date-item {
+            padding: 12px 20px; color: rgba(255,255,255,0.4); cursor: pointer;
+            font-size: 0.9rem; border-left: 4px solid transparent;
+            transition: 0.2s; display: flex; justify-content: space-between; align-items: center;
+        }
+        .date-item.has-data { color: #FFFFFF; font-weight: bold; }
+        .date-item.has-data::after { content: '●'; color: var(--accent-color); font-size: 0.7rem; }
+        
+        .date-item.active {
+            background: var(--accent-color); color: var(--accent-text);
+            border-left: 4px solid #fff; font-weight: 800;
+        }
+        [data-theme="genshin"] .date-item.active {
+            background: #ECE5D8; color: #384152; border-left: 4px solid #D3BC8E;
+        }
+        .date-item.today span::before { content: 'TODAY '; font-size: 0.7rem; opacity: 0.7; margin-right: 5px; color: inherit; }
+
+        /* --- メインコンテンツ --- */
+        .main-content {
+            flex: 1; display: flex; flex-direction: column; position: relative;
+        }
+
+        .bg-decoration {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: linear-gradient(rgba(128,128,128,0.3) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(128,128,128,0.3) 1px, transparent 1px);
+            background-size: 40px 40px; opacity: var(--bg-pattern-opacity);
+            z-index: 0; pointer-events: none; transition: 0.3s;
+        }
+
+        .content-container {
+            position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column;
+            max-width: 800px; width: 100%; margin: 0 auto;
+            background: var(--container-bg);
+            box-shadow: 0 0 30px rgba(0,0,0,0.2);
+            border-left: 1px solid rgba(128,128,128,0.2);
+            border-right: 1px solid rgba(128,128,128,0.2);
+            transition: 0.3s; padding-top: env(safe-area-inset-top);
+        }
+
+        .header-area {
+            padding: 30px; border-bottom: 1px solid rgba(128,128,128,0.2);
+            background: var(--header-bg); transition: 0.3s;
+        }
+
+        h2.current-date-title { margin: 0 0 10px 0; font-size: 1.8rem; color: var(--text-main); }
+        .input-row { display: flex; gap: 10px; }
+
+        input[type="text"] {
+            flex: 1; border: 2px solid var(--border-color); outline: none;
+            background: rgba(255,255,255,0.1); padding: 12px; font-size: 1rem;
+            font-family: inherit; color: var(--text-main); border-radius: var(--border-radius);
+            -webkit-appearance: none;
+        }
+        [data-theme="endfield"] input[type="text"] { background: rgba(255,255,255,0.5); }
+        input[type="text"]:focus { border-color: var(--text-main); background: var(--container-bg); }
+
+        button.add-btn {
+            border: none; background: var(--text-main); color: #fff;
+            padding: 0 25px; font-weight: bold; font-size: 1rem; cursor: pointer;
+            border-radius: var(--btn-radius);
+        }
+        [data-theme="genshin"] button.add-btn { background: var(--accent-color); color: #384152; }
+
+        .scroll-area {
+            flex: 1; overflow-y: auto; display: flex; flex-direction: column;
+            background: var(--list-bg); -webkit-overflow-scrolling: touch;
+        }
+        .list-section { padding: 30px 30px 10px 30px; }
+        ul { list-style: none; padding: 0; margin: 0; }
+
+        ul li {
+            background: var(--container-bg); font-size: 1rem;
+            padding: 15px 100px 15px 45px; margin-bottom: 10px;
+            user-select: none; position: relative;
+            border: 1px solid rgba(128,128,128,0.2); border-left: var(--item-border-left);
+            white-space: pre-wrap; word-break: break-all; min-height: 24px;
+            border-radius: var(--border-radius); box-shadow: var(--item-shadow);
+            color: var(--text-main);
+        }
+        ul li.editing { padding: 0; border-left: var(--item-active-border); }
+        ul li.editing input { width: 100%; height: 100%; border: none; padding: 15px; }
+
+        /* チェックボックス (枠) */
+        ul li::before {
+            content: ''; position: absolute; height: 16px; width: 16px;
+            border: 2px solid var(--checkbox-border-color); 
+            top: 50%; transform: translateY(-50%); left: 15px;
+            border-radius: 2px; transition: 0.2s; background: transparent;
+        }
+        [data-theme="genshin"] ul li::before { border-radius: 50%; }
+
+        /* 完了済み (塗りつぶし) */
+        ul li.checked {
+            color: #aaa; text-decoration: line-through;
+            border-left: var(--item-active-border); background: rgba(0,0,0,0.05);
+        }
+        ul li.checked::before {
+            background: var(--checkbox-fill-color); 
+            border-color: var(--checkbox-fill-color);
+        }
+
+        .btn-group {
+            position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+            display: flex; gap: 5px; opacity: 1;
+        }
+        .icon-btn {
+            width: 30px; height: 30px; line-height: 30px; text-align: center;
+            font-size: 1rem; cursor: pointer; border-radius: 4px;
+        }
+        .edit-btn { color: var(--text-main); }
+        .edit-btn:hover { background: var(--edit-color); color: #fff; }
+        .delete-btn { color: var(--text-main); font-size: 1.4rem; }
+        .delete-btn:hover { background: var(--danger-color); color: #fff; }
+
+        .memo-section { padding: 0 30px 30px 30px; margin-top: auto; }
+        .memo-title {
+            font-size: 0.9rem; font-weight: bold; color: var(--text-main);
+            margin-bottom: 8px; border-left: 4px solid var(--text-main);
+            padding-left: 10px; letter-spacing: 1px;
+        }
+        [data-theme="genshin"] .memo-title { border-color: var(--accent-color); }
+
+        textarea.memo-box {
+            width: 100%; height: 120px; box-sizing: border-box;
+            border: 2px solid var(--border-color); background: rgba(255,255,255,0.1);
+            padding: 15px; font-family: inherit; font-size: 0.9rem;
+            color: var(--text-main); border-radius: var(--border-radius);
+            -webkit-appearance: none;
+        }
+        [data-theme="endfield"] textarea.memo-box { background: rgba(255,255,255,0.5); }
+        textarea.memo-box:focus { border-color: var(--text-main); background: var(--container-bg); }
+
+        .footer-action {
+            background: var(--header-bg); border-top: 1px solid rgba(128,128,128,0.2);
+            padding: 20px 30px; display: flex; justify-content: space-between;
+            padding-bottom: max(20px, env(safe-area-inset-bottom));
+        }
+
+        button.action-btn {
+            background: transparent; font-size: 0.8rem; font-weight: bold; cursor: pointer;
+            font-family: inherit; padding: 10px 15px; border: 2px solid transparent;
+            display: flex; align-items: center; gap: 8px; border-radius: var(--btn-radius);
+        }
+        .copy-btn { border-color: var(--accent-color); color: #bfa530; }
+        .copy-btn:hover { background: var(--accent-color); color: #fff; }
+        .clear-btn { color: var(--danger-color); border-color: var(--danger-color); opacity: 0.6; }
+        .clear-btn:hover { background: var(--danger-color); color: white; opacity: 1; }
+        [data-theme="genshin"] .copy-btn { color: #8a7343; border-color: #D3BC8E; }
+
+        /* --- テーマ切り替えボタン (PC用位置) --- */
+        .theme-switch-container {
+            position: fixed; bottom: 30px; right: 20px; z-index: 100;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        button.theme-toggle-btn {
+            background: #222; color: #fff; border: 2px solid #fff;
+            padding: 12px 24px; font-family: 'JetBrains Mono', sans-serif; font-weight: bold;
+            font-size: 0.8rem; cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            transition: 0.3s; border-radius: 50px; letter-spacing: 1px;
+        }
+
+        /* ------------------------------------------- */
+        /* スマホ・タブレット縦持ち用 (Mobile) Fix */
+        /* ------------------------------------------- */
+        @media (max-width: 768px) {
+            .app-layout { flex-direction: column; }
+
+            /* サイドバー：テーマボタンのスペース確保のために右padding追加 */
+            .sidebar {
+                width: 100%; height: auto; border-right: none;
+                border-bottom: var(--sidebar-border);
+                flex-direction: row; align-items: center;
+                padding: 10px; box-sizing: border-box;
+                padding-right: 130px; /* テーマボタンと被らないように余白確保 */
+            }
+            [data-theme="genshin"] .sidebar { border-bottom: 2px solid #D3BC8E; }
+
+            .sidebar-header {
+                padding: 0; border: none; background: transparent;
+                flex-direction: row; margin-right: 15px; min-width: 60px;
+            }
+            .sidebar-title { display: none; }
+            button.jump-today-btn { width: auto; padding: 5px 10px; font-size: 0.7rem; white-space: nowrap; }
+
+            /* テーマ切り替えボタン：画面右上に移動 */
+            .theme-switch-container {
+                bottom: auto; /* 下固定を解除 */
+                top: max(12px, env(safe-area-inset-top)); /* 上に移動 */
+                right: 10px;
+                padding-bottom: 0;
+            }
+            /* ボタンサイズを少し小さく */
+            button.theme-toggle-btn {
+                padding: 8px 12px; font-size: 0.65rem;
+            }
+
+            .date-list {
+                display: flex; flex-direction: row;
+                overflow-x: auto; overflow-y: hidden;
+                white-space: nowrap; padding: 0; height: 50px; align-items: center;
+            }
+
+            .date-item {
+                flex-direction: column; justify-content: center;
+                min-width: 60px; height: 40px; padding: 5px; margin-right: 5px;
+                border-left: none; border-bottom: 4px solid transparent;
+                text-align: center; font-size: 0.8rem;
+            }
+            
+            .date-item span { font-size: 0.7rem; }
+            .date-item.today span::before { content: '★'; margin-right: 2px; }
+
+            .date-item.active { border-left: none; border-bottom: 4px solid #fff; }
+            [data-theme="genshin"] .date-item.active { border-left: none; border-bottom: 4px solid #D3BC8E; }
+
+            .header-area, .list-section, .memo-section { padding: 15px; }
+            h2.current-date-title { font-size: 1.2rem; }
+            ul li { padding: 15px 90px 15px 40px; }
+        }
+    </style>
+</head>
+<body data-theme="endfield">
+
+<div class="app-layout">
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-title">LOG</div>
+            <button class="jump-today-btn" onclick="goToToday()">TODAY</button>
+        </div>
+        <div class="date-list" id="sidebar-list"></div>
+    </div>
+
+    <div class="main-content">
+        <div class="bg-decoration"></div>
+        <div class="content-container">
+            <div class="header-area">
+                <h2 class="current-date-title" id="display-date-title"></h2>
+                <div class="input-row">
+                    <input type="text" id="input-box" placeholder="New Mission...">
+                    <button class="add-btn" onclick="addTask()">ADD</button>
+                </div>
+            </div>
+
+            <div class="scroll-area">
+                <div class="list-section">
+                    <ul id="list-container"></ul>
+                </div>
+                <div class="memo-section">
+                    <div class="memo-title">MEMO</div>
+                    <textarea id="memo-box" class="memo-box" placeholder="Notes..."></textarea>
+                </div>
+            </div>
+
+            <div class="footer-action">
+                <button class="action-btn clear-btn" onclick="clearAllTasks()">DELETE</button>
+                <button class="action-btn copy-btn" onclick="copyToNextDay()">MIGRATE >></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="theme-switch-container">
+    <button class="theme-toggle-btn" onclick="toggleTheme()" id="theme-btn">THEME: ENDFIELD</button>
+</div>
+
+<script>
+    const inputBox = document.getElementById("input-box");
+    const listContainer = document.getElementById("list-container");
+    const memoBox = document.getElementById("memo-box");
+    const displayDateTitle = document.getElementById("display-date-title");
+    const sidebarList = document.getElementById("sidebar-list");
+    const themeBtn = document.getElementById("theme-btn");
+
+    let currentDate = new Date();
+    const RANGE_DAYS = 30;
+    const themes = ["endfield", "genshin"];
+    let currentThemeIndex = 0;
+
+    window.onload = function() {
+        const savedTheme = localStorage.getItem("appTheme") || "endfield";
+        currentThemeIndex = themes.indexOf(savedTheme);
+        if(currentThemeIndex === -1) currentThemeIndex = 0;
+        setTheme(themes[currentThemeIndex]);
+
+        renderSidebar();
+        loadDataForDate(currentDate);
+        scrollToActiveDate();
+    };
+
+    function toggleTheme() {
+        currentThemeIndex = (currentThemeIndex + 1) % themes.length;
+        setTheme(themes[currentThemeIndex]);
+    }
+
+    function setTheme(themeName) {
+        document.body.setAttribute("data-theme", themeName);
+        localStorage.setItem("appTheme", themeName);
+        
+        if(themeName === "endfield"){
+            themeBtn.innerText = "THEME: ENDFIELD";
+            themeBtn.style.color = "#F5D547"; themeBtn.style.borderColor = "#F5D547"; themeBtn.style.background = "#222";
+        } else {
+            themeBtn.innerText = "THEME: GENSHIN";
+            themeBtn.style.color = "#D3BC8E"; themeBtn.style.borderColor = "#D3BC8E"; themeBtn.style.background = "#384152";
+        }
+    }
+
+    function toLocalISOString(date) {
+        const y = date.getFullYear();
+        const m = ('0' + (date.getMonth() + 1)).slice(-2);
+        const d = ('0' + date.getDate()).slice(-2);
+        return `${y}-${m}-${d}`;
+    }
+
+    function getDayName(date) {
+        const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+        return days[date.getDay()];
+    }
+
+    function getStorageKey(date, type = "todo") {
+        return `${type}_` + toLocalISOString(date);
+    }
+
+    function hasData(date) {
+        const todoData = localStorage.getItem(getStorageKey(date, "todo"));
+        const memoData = localStorage.getItem(getStorageKey(date, "memo"));
+        const hasTodo = todoData && todoData.includes("<li");
+        const hasMemo = memoData && memoData.trim().length > 0;
+        return hasTodo || hasMemo;
+    }
+
+    function renderSidebar() {
+        sidebarList.innerHTML = "";
+        const today = new Date();
+        today.setHours(0,0,0,0);
+
+        for (let i = RANGE_DAYS; i >= -RANGE_DAYS; i--) {
+            let d = new Date(today);
+            d.setDate(today.getDate() + i);
+            const dateStr = toLocalISOString(d);
+            const isToday = (i === 0);
+            const isSelected = (toLocalISOString(currentDate) === dateStr);
+            const dataExists = hasData(d);
+
+            const div = document.createElement("div");
+            div.className = "date-item";
+            if (isToday) div.classList.add("today");
+            if (isSelected) div.classList.add("active");
+            if (dataExists) div.classList.add("has-data");
+            div.dataset.date = dateStr;
+            const shortDate = `${d.getMonth()+1}/${d.getDate()}`;
+            div.innerHTML = `<span>${shortDate}</span>`;
+            
+            div.addEventListener("click", () => {
+                currentDate = new Date(div.dataset.date);
+                updateSidebarSelection();
+                loadDataForDate(currentDate);
+            });
+            sidebarList.appendChild(div);
+        }
+    }
+
+    function updateSidebarSelection() {
+        const selectedStr = toLocalISOString(currentDate);
+        const items = sidebarList.querySelectorAll(".date-item");
+        items.forEach(item => {
+            item.classList.remove("active");
+            if (item.dataset.date === selectedStr) item.classList.add("active");
+        });
+        displayDateTitle.innerText = `${selectedStr} (${getDayName(currentDate)})`;
+    }
+
+    function updateSidebarDataStatus(date) {
+        const targetStr = toLocalISOString(date);
+        const items = sidebarList.querySelectorAll(".date-item");
+        const exists = hasData(date);
+        items.forEach(item => {
+            if (item.dataset.date === targetStr) {
+                if (exists) item.classList.add("has-data");
+                else item.classList.remove("has-data");
+            }
+        });
+    }
+
+    function goToToday() {
+        currentDate = new Date();
+        renderSidebar(); 
+        updateSidebarSelection();
+        loadDataForDate(currentDate);
+        scrollToActiveDate();
+    }
+
+    function scrollToActiveDate() {
+        const activeItem = sidebarList.querySelector(".date-item.active");
+        if (activeItem) {
+            activeItem.scrollIntoView({ block: "center", behavior: "smooth", inline: "center" });
+        }
+    }
+
+    function addTask() {
+        if(inputBox.value === ''){
+            alert("Please input task.");
+        } else {
+            createLi(inputBox.value);
+        }
+        inputBox.value = "";
+        saveData();
+    }
+
+    function createLi(text, isChecked = false) {
+        let li = document.createElement("li");
+        li.draggable = true;
+        li.textContent = text;
+        if(isChecked) li.classList.add("checked");
+        addButtons(li);
+        listContainer.appendChild(li);
+    }
+
+    function addButtons(li) {
+        let btnGroup = document.createElement("div");
+        btnGroup.className = "btn-group";
+
+        let editBtn = document.createElement("span");
+        editBtn.className = "icon-btn edit-btn";
+        editBtn.innerHTML = "&#9998;";
+        
+        let deleteBtn = document.createElement("span");
+        deleteBtn.innerHTML = "\u00d7";
+        deleteBtn.className = "icon-btn delete-btn";
+
+        btnGroup.appendChild(editBtn);
+        btnGroup.appendChild(deleteBtn);
+        li.appendChild(btnGroup);
+    }
+
+    listContainer.addEventListener("click", function(e){
+        if(e.target.closest(".delete-btn")){
+            e.target.closest("li").remove();
+            saveData();
+            return;
+        }
+        if(e.target.closest(".edit-btn")){
+            const li = e.target.closest("li");
+            if(!li.classList.contains("editing")){
+                enableEditMode(li);
+            }
+            return;
+        }
+        if(e.target.tagName === "LI" && !e.target.classList.contains("editing")){
+            e.target.classList.toggle("checked");
+            saveData();
+        }
+    });
+
+    function enableEditMode(li) {
+        const currentText = li.childNodes[0].textContent; 
+        const isChecked = li.classList.contains("checked");
+        li.classList.add("editing");
+        li.draggable = false;
+        li.innerHTML = ''; 
+        const input = document.createElement("input");
+        input.type = "text";
+        input.value = currentText;
+        const saveEdit = () => {
+            const newText = input.value;
+            if(newText.trim() === "") {
+                li.remove();
+            } else {
+                li.classList.remove("editing");
+                li.draggable = true;
+                li.textContent = newText;
+                if(isChecked) li.classList.add("checked"); 
+                addButtons(li);
+            }
+            saveData();
+        };
+        input.addEventListener("blur", saveEdit);
+        input.addEventListener("keypress", function(e){
+            if(e.key === "Enter") input.blur();
+        });
+        li.appendChild(input);
+        input.focus();
+    }
+
+    inputBox.addEventListener("keypress", function(event) {
+        if (event.key === "Enter") addTask();
+    });
+
+    listContainer.addEventListener('dragstart', e => {
+        if(e.target.classList.contains('editing')) { e.preventDefault(); return; }
+        e.target.classList.add('dragging');
+    });
+    listContainer.addEventListener('dragend', e => {
+        e.target.classList.remove('dragging');
+        saveData();
+    });
+    listContainer.addEventListener('dragover', e => {
+        e.preventDefault();
+        const afterElement = getDragAfterElement(listContainer, e.clientY);
+        const draggable = document.querySelector('.dragging');
+        if (afterElement == null) {
+            listContainer.appendChild(draggable);
+        } else {
+            listContainer.insertBefore(draggable, afterElement);
+        }
+    });
+
+    function getDragAfterElement(container, y) {
+        const draggableElements = [...container.querySelectorAll('li:not(.dragging)')];
+        return draggableElements.reduce((closest, child) => {
+            const box = child.getBoundingClientRect();
+            const offset = y - box.top - box.height / 2;
+            if (offset < 0 && offset > closest.offset) {
+                return { offset: offset, element: child };
+            } else {
+                return closest;
+            }
+        }, { offset: Number.NEGATIVE_INFINITY }).element;
+    }
+
+    memoBox.addEventListener('input', function(){
+        saveData();
+    });
+
+    function saveData(){
+        const items = listContainer.querySelectorAll("li");
+        items.forEach(li => {
+            if(li.classList.contains("editing")) {
+                const input = li.querySelector("input");
+                li.textContent = input.value;
+                li.classList.remove("editing");
+                li.draggable = true;
+                addButtons(li);
+            }
+        });
+        localStorage.setItem(getStorageKey(currentDate, "todo"), listContainer.innerHTML);
+        localStorage.setItem(getStorageKey(currentDate, "memo"), memoBox.value);
+        updateSidebarDataStatus(currentDate);
+    }
+
+    function loadDataForDate(date){
+        const todoData = localStorage.getItem(getStorageKey(date, "todo"));
+        listContainer.innerHTML = todoData || "";
+        const memoData = localStorage.getItem(getStorageKey(date, "memo"));
+        memoBox.value = memoData || "";
+        updateSidebarSelection();
+    }
+
+    function copyToNextDay() {
+        if (listContainer.children.length === 0 && memoBox.value === "") return;
+        let tomorrow = new Date(currentDate);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const todoKey = getStorageKey(tomorrow, "todo");
+        let currentHTML = listContainer.innerHTML;
+        let cleanHTML = currentHTML.replace(/ class="checked"/g, "");
+        let nextTodoData = localStorage.getItem(todoKey) || "";
+        localStorage.setItem(todoKey, nextTodoData + cleanHTML);
+        const memoKey = getStorageKey(tomorrow, "memo");
+        let nextMemoData = localStorage.getItem(memoKey) || "";
+        if(memoBox.value.trim() !== "") {
+            nextMemoData = nextMemoData + (nextMemoData ? "\n---\n" : "") + memoBox.value;
+            localStorage.setItem(memoKey, nextMemoData);
+        }
+        updateSidebarDataStatus(tomorrow);
+        alert(`Migrated to ${toLocalISOString(tomorrow)}.`);
+    }
+
+    function clearAllTasks() {
+        if(listContainer.children.length === 0 && memoBox.value === "") return;
+        if(confirm("Clear all data?")) {
+            listContainer.innerHTML = "";
+            memoBox.value = "";
+            saveData();
+        }
+    }
+</script>
+
+</body>
+</html>
